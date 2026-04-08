@@ -203,6 +203,8 @@ const BlockRateWeb3 = (() => {
 
   // Khôi phục kết nối nếu đã từng connect (không cần popup lại)
   async function restoreWallet() {
+    if (!localStorage.getItem(LS_KEY)) return null;
+
     _requireEthers();
     if (!window.ethereum) return null;
 
