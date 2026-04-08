@@ -1,12 +1,13 @@
-const express = require("express");
-const router = express.Router();
-const { protect } = require('../../middleware/auth.middleware')
-const controller = require("../../controllers/client/product.controller");
-const { moderateReview } = require("../../middleware/review-validation.middleware");
+import { Router } from "express";
+import { protect } from "../../middleware/auth.middleware.js";
+import { moderateReview } from "../../middleware/review-validation.middleware.js";
+import * as controller from "../../controllers/client/product.controller.js";
 
+const router = Router();
 
-router.post("/buy/:id", protect, controller.buy)
-router.post("/review/:id", protect, moderateReview, controller.review)
+router.post("/buy/:id", protect, controller.buy);
+router.post("/review/:id", protect, moderateReview, controller.review);
+router.get("/verify-review/:id", controller.verifyReview);
 router.get("/:id", controller.detail);
-router.get('/verify-review/:id', controller.verifyReview)
-module.exports = router;
+
+export default router;

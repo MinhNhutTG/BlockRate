@@ -160,7 +160,92 @@ body {
   text-decoration: none;
 }
 
-/* SC Note */
+/* CTA Variants */
+.pd-cta--primary {
+  background: var(--accent);
+  border: none;
+  cursor: pointer;
+}
+
+.pd-cta--secondary {
+  background: transparent;
+  color: var(--text-primary);
+  border: 1.5px solid var(--border);
+  cursor: pointer;
+}
+
+.pd-cta--secondary:hover {
+  background: #f9fafb;
+  color: var(--text-primary);
+  border-color: #d1d5db;
+}
+
+.pd-cta-note {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  text-align: center;
+  margin: 0.25rem 0 0;
+}
+
+/* ── Seller Panel ── */
+.pd-seller-panel {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-card);
+  padding: 1.25rem 1.5rem;
+  margin-bottom: 2rem;
+}
+
+.pd-seller-panel__header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 0.75rem;
+}
+
+.pd-seller-panel__header h3 {
+  font-size: 0.9rem;
+  font-weight: 700;
+  margin: 0;
+  color: var(--text-primary);
+}
+
+.pd-badge-blockchain {
+  display: inline-block;
+  background: #eef2ff;
+  color: var(--accent);
+  font-size: 0.65rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  letter-spacing: 0.02em;
+}
+
+.pd-seller-panel__body {
+  font-size: 0.85rem;
+}
+
+/* ── Review Gate ── */
+.pd-review-gate {
+  text-align: center;
+  padding: 1.5rem 0.5rem;
+}
+
+.pd-review-gate__title {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin: 0.5rem 0 0.25rem;
+}
+
+.pd-review-gate__msg {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  margin: 0;
+}
+
+/* SC Note (legacy) */
 .pd-sc-note {
   font-size: 0.72rem;
   color: var(--text-muted);

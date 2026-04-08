@@ -1,11 +1,9 @@
-// utils/validation-review.util.js — thêm vào file hiện có
-
 const SPAM_PATTERNS = [
-  /(.)\1{4,}/,           // lặp ký tự: aaaaa
-  /^[^a-zA-ZÀ-ỹ0-9]+$/, // toàn ký tự đặc biệt
+  /(.)\\1{4,}/,
+  /^[^a-zA-ZÀ-ỹ0-9]+$/,
 ];
 
-const quickSpamCheck = (text) => {
+export const quickSpamCheck = (text) => {
   if (!text || text.trim().length < 5) {
     return { isSpam: true, reason: "Nội dung quá ngắn" };
   }
@@ -16,5 +14,3 @@ const quickSpamCheck = (text) => {
   }
   return { isSpam: false };
 };
-
-module.exports = { quickSpamCheck };

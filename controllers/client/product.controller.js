@@ -1,189 +1,132 @@
-// controllers/product.controller.js
-const { model } = require("mongoose");
-const Product = require("../../models/product.model");
-const User = require("../../models/user.model");
-const Review = require("../../models/review.model");
-const Order = require("../../models/order.model");
-const crypto = require('crypto')
-const { ethers } = require('ethers');
+import { ethers } from "ethers";
+import Product from "../../models/product.model.js";
+import Review from "../../models/review.model.js";
+import Order from "../../models/order.model.js";
+import User from "../../models/user.model.js";
+
 const abi = [
-  "function submitReview(string orderId,string productId,bytes32 reviewHash) public",
-  "function hasReviewed(string orderId) view returns(bool)",
-  "function getReviewByOrder(string orderId) view returns(uint256,bytes32,address,uint256)"
+  "function submitReview(string calldata orderId, string calldata productId, bytes32 reviewHash) external",
+  "function hasReviewed(string calldata orderId) external view returns (bool)",
+  "function getReviewByOrder(string calldata orderId) external view returns (uint256, bytes32, address, uint256)",
 ];
+
 const provider = new ethers.JsonRpcProvider(process.env.RPC_URL);
+const wallet = new ethers.Wallet(process.env.PRIVATE_KEY, provider);
+const contract = new ethers.Contract(process.env.CONTRACT_ADDRESS, abi, wallet);
 
-const wallet = new ethers.Wallet(
-  process.env.PRIVATE_KEY,
-  provider
-);
-
-const contract = new ethers.Contract(
-  process.env.CONTRACT_ADDRESS,
-  abi,
-  wallet
-);
-
-
-const detail = async (req, res) => {
+export const detail = async (req, res) => {
   try {
     const product = await Product.findById(req.params.id);
-    const reviews = await Review.find({ product: req.params.id }).populate('user', 'fullName');
+    if (!product) return res.status(404).send("Product not found");
 
-    if (!product) {
-      return res.status(404).send("Product not found");
+    const reviews = await Review.find({ product: req.params.id }).populate("user", "walletAddress");
+
+    let hasBought = false;
+    let pendingReviewCount = 0;
+    if (res.locals.currentUser) {
+      const allCompletedOrders = await Order.find({
+        userId: res.locals.currentUser._id,
+        productId: req.params.id,
+        status: "completed",
+      });
+
+      if (allCompletedOrders.length > 0) {
+        hasBought = true;
+        // Đếm số đơn chưa đánh giá đễ có 'token' đánh giá
+        pendingReviewCount = allCompletedOrders.filter(o => o.reviewStatus === "pending").length;
+      }
     }
 
-    res.render("./client/pages/product/product-detail", {
-      product,
-      reviews,
-    });
-
+    res.render("./client/pages/product/product-detail", { product, reviews, hasBought, pendingReviewCount });
   } catch (error) {
-    console.log(error);
+    console.error(error);
     res.status(500).send("Server error");
   }
 };
 
-const buy = async (req, res) => {
+export const buy = async (req, res) => {
   try {
-    const productId = req.params.id
-    const userId = req.user._id
+    const product = await Product.findById(req.params.id);
+    if (!product) return res.status(404).json({ success: false, message: "Sản phẩm không tồn tại" });
 
-    const product = await Product.findById(productId)
-    if (!product) {
-      return res.status(404).json({ success: false, message: 'Sản phẩm không tồn tại' })
-    }
-
-    const order = await Order.create({
-      userId,
-      productId,
+    await Order.create({
+      userId: req.user._id,
+      productId: req.params.id,
       price: product.price,
-      status: 'completed',
-
-    })
-
-
-    await User.findByIdAndUpdate(userId, {
-      $addToSet: { purchasedProducts: productId }
-    })
-
-    return res.json({ success: true, message: 'Mua hàng thành công' })
-  } catch (err) {
-    console.error('[muaHang]', err)
-    return res.status(500).json({ success: false, message: 'Lỗi máy chủ' })
-  }
-}
-
-
-
-const review = async (req, res) => {
-  try {
-    const { rating, content } = req.body
-    const productId = req.params.id
-    const userId = req.user._id
-
-
-    // Validate
-    if (!rating || !content) {
-      return res.status(400).json({ success: false, message: 'Vui lòng nhập đầy đủ thông tin' })
-    }
-
-
-    const order = await Order.findOne({
-      userId: userId,
-      productId: productId,
-      status: 'completed',
-      reviewStatus: 'pending'
+      status: "completed",
     });
 
-    console.log('order:', order)
+    await User.findByIdAndUpdate(req.user._id, {
+      $addToSet: { purchasedProducts: req.params.id },
+    });
 
-    if (!order) {
-      return res.status(403).json({
-        success: false,
-        message: 'Bạn chưa có đơn hàng hợp lệ để đánh giá hoặc đã đánh giá rồi'
-      });
-    }
+    return res.json({ success: true, message: "Mua hàng thành công" });
+  } catch (err) {
+    console.error("[buy]", err);
+    return res.status(500).json({ success: false, message: "Lỗi máy chủ" });
+  }
+};
 
-    const already = await contract.hasReviewed(order._id.toString());
+export const review = async (req, res) => {
+  try {
+    const { rating, content } = req.body;
+    const { id: productId } = req.params;
+    const userId = req.user._id;
 
-    if (already) {
-      return res.status(400).json({
-        success: false,
-        message: 'Order đã review trên blockchain'
-      });
-    }
+    if (!rating || !content)
+      return res.status(400).json({ success: false, message: "Vui lòng nhập đầy đủ thông tin" });
 
-    const hash = ethers.keccak256(
-      ethers.toUtf8Bytes(
-        `${order._id}-${userId}-${content}`
-      )
+    const order = await Order.findOne({
+      userId, productId, status: "completed", reviewStatus: "pending",
+    });
+    if (!order)
+      return res.status(403).json({ success: false, message: "Bạn chưa có đơn hàng hợp lệ để đánh giá" });
+
+    const alreadyOnChain = await contract.hasReviewed(order._id.toString());
+    if (alreadyOnChain)
+      return res.status(400).json({ success: false, message: "Order đã review trên blockchain" });
+
+    const reviewHash = ethers.keccak256(
+      ethers.toUtf8Bytes(`${order._id}-${userId}-${content}`)
     );
 
-
-    const tx = await contract.submitReview(
-      order._id.toString(),
-      productId.toString(),
-      hash
-    );
-
+    const tx = await contract.submitReview(order._id.toString(), productId.toString(), reviewHash);
     await tx.wait();
 
-    const review = await Review.create({ product: productId, user: userId, rating, content, orderID: order._id, txHash: tx.hash })
-    await review.populate('user', 'fullName')
+    const newReview = await Review.create({
+      product: productId, user: userId, rating, content,
+      orderID: order._id, txHash: tx.hash,
+    });
+    await newReview.populate("user", "walletAddress");
 
-    order.reviewStatus = 'reviewed';
+    order.reviewStatus = "reviewed";
     await order.save();
 
-    return res.status(201).json({ success: true, review })
+    return res.status(201).json({ success: true, review: newReview, txHash: tx.hash });
   } catch (err) {
-    console.error('[guiReview]', err)
-    return res.status(500).json({ success: false, message: 'Lỗi máy chủ' })
+    console.error("[review]", err);
+    return res.status(500).json({ success: false, message: "Lỗi máy chủ" });
   }
-}
+};
 
-const verifyReview = async (req, res) => {
+export const verifyReview = async (req, res) => {
   try {
-    const review = await Review.findById(req.params.id)
-
-    if (!review) {
-      return res.json({ success: false })
-    }
+    const reviewDoc = await Review.findById(req.params.id);
+    if (!reviewDoc || !reviewDoc.orderID || !reviewDoc.user) return res.json({ success: false, message: "Nhận xét thiếu dữ liệu gốc" });
 
     const localHash = ethers.keccak256(
-      ethers.toUtf8Bytes(
-        `${review.orderID.toString()}-${review.user.toString()}-${review.content}`
-      )
-    )
-
-    const chainData = await contract.getReviewByOrder(
-      review.orderID.toString()
-    )
-
-    const chainHash = chainData[1]
-
-    console.log('localHash:', localHash)
-    console.log('chainHash:', chainHash)
-
-    const verified =
-      localHash.toLowerCase() === chainHash.toLowerCase()
+      ethers.toUtf8Bytes(`${reviewDoc.orderID}-${reviewDoc.user}-${reviewDoc.content}`)
+    );
+    const chainData = await contract.getReviewByOrder(reviewDoc.orderID.toString());
+    const chainHash = chainData[1];
 
     res.json({
-      success: verified,
+      success: localHash.toLowerCase() === chainHash.toLowerCase(),
       localHash,
-      chainHash
-    })
-
+      chainHash,
+    });
   } catch (err) {
-    console.error('[verifyReview]', err)
-    res.json({ success: false })
+    console.error("[verifyReview]", err);
+    res.json({ success: false });
   }
-}
-
-module.exports = {
-  detail,
-  buy,
-  review,
-  verifyReview
-}
+};

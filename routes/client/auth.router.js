@@ -1,17 +1,9 @@
-const express = require("express");
-const router = express.Router();
-const controller = require("../../controllers/client/auth.controller");
+import { Router } from "express";
+import * as controller from "../../controllers/client/auth.controller.js";
 
+const router = Router();
 
-router.get('/login', controller.showLogin)
-router.get('/register', controller.showRegister)
+router.post("/api/auth/wallet-login", controller.walletLogin);
+router.post("/api/auth/logout", controller.logout);
 
-
-// [POST ] /api/auth/login - xử lý đăng nhập, trả token + user info
-router.post('/api/auth/login', controller.login)
-// [POST] /api/auth/register - xử lý đăng ký, trả token + user info (có thể thêm sau)
-router.post('/api/auth/register', controller.register)
-// [POST] /api/auth/logout - xử lý đăng xuất (xóa cookie)
-router.post('/api/auth/logout', controller.logout)
-
-module.exports = router;
+export default router;

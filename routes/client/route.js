@@ -1,10 +1,13 @@
-const initWebRoutes = (app)=>{
-    const webRoutes = require("./index.router");
-    const productRoutes  = require("./product.router");
-    app.use("/", webRoutes);
-    app.use("/product", productRoutes);
-    app.use("/auth", require("./auth.router"));
-    app.use("/profile", require("./profile.router"));
-}
+import indexRouter from "./index.router.js";
+import productRouter from "./product.router.js";
+import authRouter from "./auth.router.js";
+import profileRouter from "./profile.router.js";
 
-module.exports = initWebRoutes; 
+const initWebRoutes = (app) => {
+  app.use("/", indexRouter);
+  app.use("/product", productRouter);
+  app.use("/auth", authRouter);
+  app.use("/profile", profileRouter);
+};
+
+export default initWebRoutes;
