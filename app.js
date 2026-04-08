@@ -1,46 +1,37 @@
-require("dotenv").config();
-const session = require('express-session')
-const flash = require('connect-flash')
-const cookieParser = require("cookie-parser");
-const database = require("./config/configDatabase");
-const route = require("./routes/client/route");
-const express = require("express");
-const path = require("path");
+import "dotenv/config";
+import cookieParser from "cookie-parser";
+import express from "express";
+import path from "path";
+import { fileURLToPath } from "url";
 
-const { attachUser } = require('./middleware/auth.middleware')
-const authRouter = require('./routes/client/auth.router')
+import * as database from "./config/configDatabase.js";
+import initWebRoutes from "./routes/client/route.js";
+import { attachUser } from "./middleware/auth.middleware.js";
+import authRouter from "./routes/client/auth.router.js";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-// set pug
 app.set("view engine", "pug");
 app.set("views", path.join(__dirname, "views"));
 
-// Middleware gắn user vào res.locals
-app.use(express.json())
-app.use(express.urlencoded({ extended: true }))
-app.use(cookieParser())
-app.use(express.static(`${__dirname}/public`));
-
-// Gắn user vào res.locals cho mọi request (dùng trong layout/header)
-app.use(attachUser)
-
- 
-
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+app.use(cookieParser());
+app.use(express.static(path.join(__dirname, "public")));
+app.use(attachUser);
 
 app.use("/", authRouter);
-route(app);
+initWebRoutes(app);
 
-// ✅ START SERVER SAU KHI CONNECT DB
 async function startServer() {
   try {
-    await database.connect(); // ⚠️ ĐỢI CONNECT
+    await database.connect();
     console.log("✅ DB connected");
-
-    app.listen(PORT, () => {
-      console.log(`🚀 Server running on port ${PORT}`);
-    });
-
+    app.listen(PORT, () => console.log(`🚀 Server running on port ${PORT}`));
   } catch (error) {
     console.error("❌ Connect to database error:", error.message);
     process.exit(1);

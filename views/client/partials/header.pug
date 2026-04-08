@@ -8,13 +8,13 @@ nav.fixed-top.w-100.glass-nav.shadow-sm
 
     //- Right
     .d-flex.align-items-center.gap-3
+      //- Wallet Connect Button
+      button#walletBtn.btn-wallet-nav.d-none.d-md-flex.align-items-center.gap-2
+        span.wallet-dot#walletDot
+        span#walletLabel Kết nối ví
+
       if currentUser
-        .d-flex.align-items-center.gap-3
-          a.text-secondary.font-headline.fs-7.opacity-75.text-decoration-none(href="/profile/purchased-list") #{currentUser.fullName}
-          button#logoutBtn.px-3.py-2.text-danger.font-headline.fs-7.rounded-pill.border-0.bg-transparent.cursor-pointer Đăng xuất
-      else
-        a.px-3.py-2.text-secondary.font-headline.fs-7.text-decoration-none.rounded-pill(href="/login") Đăng nhập
-        a.px-4.py-2.bg-primary.text-white.font-headline.fs-7.font-bold.rounded-pill.text-decoration-none.shadow-md(href="/register") Đăng ký
+        a.text-secondary.font-headline.fs-7.opacity-75.text-decoration-none.me-2(href="/profile/purchased-list") Lịch sử mua
 
       button#mobile-menu-btn.d-md-none.p-2.text-secondary.border-0.bg-transparent.rounded-circle
         span.material-symbols-outlined menu
@@ -22,34 +22,51 @@ nav.fixed-top.w-100.glass-nav.shadow-sm
   //- Mobile Menu
   #mobile-menu.d-none.d-md-none.position-absolute.top-100.start-0.w-100.bg-white.shadow-lg.border-top.p-4
     a.d-block.text-secondary.font-bold.text-decoration-none(href="/home") Trang chủ
-   
+    //- Mobile Wallet Button
+    button#walletBtnMobile.btn-wallet-nav.w-100.d-flex.align-items-center.justify-content-center.gap-2.mt-3.mb-3
+      span.wallet-dot#walletDotMobile
+      span#walletLabelMobile Kết nối ví
     hr.my-3
     if currentUser
-      .d-flex.align-items-center.justify-content-between
-        span.text-secondary.font-bold #{currentUser.fullName}
-        button#logoutBtnMobile.text-danger.font-bold.border-0.bg-transparent Đăng xuất
-    else
-      a.d-block.text-primary.font-bold.text-decoration-none(href="/login") Đăng nhập
-      a.d-block.text-primary.font-bold.text-decoration-none.bg-primary(href="/register") Đăng ký
+      a.d-block.text-secondary.font-bold.text-decoration-none(href="/profile/purchased-list") Lịch sử mua
+
+style.
+  .btn-wallet-nav {
+    background: transparent;
+    border: 1.5px solid rgba(0,0,0,0.15);
+    border-radius: 50px;
+    padding: 6px 16px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.25s ease;
+    color: #333;
+    font-family: inherit;
+  }
+  .btn-wallet-nav:hover {
+    background: rgba(0,0,0,0.04);
+    border-color: rgba(0,0,0,0.3);
+  }
+  .btn-wallet-nav.connected {
+    border-color: #22c55e;
+    color: #16a34a;
+    background: rgba(34,197,94,0.08);
+  }
+  .wallet-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #9ca3af;
+    display: inline-block;
+    transition: background 0.3s;
+  }
+  .btn-wallet-nav.connected .wallet-dot {
+    background: #22c55e;
+    box-shadow: 0 0 0 3px rgba(34,197,94,0.25);
+  }
 
 script.
-  // Logout desktop
-  const logoutBtn = document.getElementById('logoutBtn')
-  if (logoutBtn) {
-    logoutBtn.addEventListener('click', async () => {
-      await fetch('/api/auth/logout', { method: 'POST' })
-      window.location.href = '/'
-    })
-  }
 
-  // Logout mobile
-  const logoutBtnMobile = document.getElementById('logoutBtnMobile')
-  if (logoutBtnMobile) {
-    logoutBtnMobile.addEventListener('click', async () => {
-      await fetch('/api/auth/logout', { method: 'POST' })
-      window.location.href = '/'
-    })
-  }
 
   // Mobile menu toggle
   const mobileMenuBtn = document.getElementById('mobile-menu-btn')
@@ -59,3 +76,59 @@ script.
       mobileMenu.classList.toggle('d-none')
     })
   }
+
+  // ── Wallet Connect ──
+  function updateWalletUI(info) {
+    const elements = [
+      { btn: 'walletBtn', dot: 'walletDot', label: 'walletLabel' },
+      { btn: 'walletBtnMobile', dot: 'walletDotMobile', label: 'walletLabelMobile' },
+    ]
+    elements.forEach(({ btn, label }) => {
+      const btnEl = document.getElementById(btn)
+      const labelEl = document.getElementById(label)
+      if (!btnEl || !labelEl) return
+      if (info && info.address) {
+        btnEl.classList.add('connected')
+        labelEl.textContent = info.shortAddress || BlockRateWeb3.formatAddress(info.address)
+        btnEl.title = info.address
+      } else {
+        btnEl.classList.remove('connected')
+        labelEl.textContent = 'Kết nối ví'
+        btnEl.title = ''
+      }
+    })
+    window.dispatchEvent(new CustomEvent('walletUIUpdated', { detail: info }))
+  }
+
+  async function handleWalletClick() {
+    if (!window.BlockRateWeb3) return alert('Module web3 chưa sẵn sàng.')
+    if (!window.ethereum) return alert('Vui lòng cài MetaMask tại metamask.io')
+    if (BlockRateWeb3.isConnected) {
+      BlockRateWeb3.disconnectWallet()
+      updateWalletUI(null)
+    } else {
+      try {
+        const info = await BlockRateWeb3.connectWallet()
+        updateWalletUI(info)
+      } catch (err) {
+        alert(err.message)
+      }
+    }
+  }
+
+  document.getElementById('walletBtn')?.addEventListener('click', handleWalletClick)
+  document.getElementById('walletBtnMobile')?.addEventListener('click', handleWalletClick)
+
+  // Restore wallet on page load
+  window.addEventListener('DOMContentLoaded', async () => {
+    if (window.BlockRateWeb3 && window.ethereum) {
+      try {
+        const info = await BlockRateWeb3.restoreWallet()
+        if (info) updateWalletUI(info)
+      } catch {}
+    }
+  })
+
+  // Listen for MetaMask events
+  window.addEventListener('walletChanged', (e) => updateWalletUI(e.detail))
+  window.addEventListener('walletDisconnected', () => updateWalletUI(null))

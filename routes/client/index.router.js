@@ -1,10 +1,7 @@
-const express = require("express");
-const router = express.Router();
+import { Router } from "express";
+import { getHomePage } from "../../controllers/client/home.controller.js";
 
-const homeController = require("../../controllers/client/home.controller");
+const router = Router();
+router.get("/", getHomePage);
 
-router.get("/", homeController.getHomePage);
-
-
-
-module.exports = router;
+export default router;

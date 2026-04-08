@@ -1,8 +1,8 @@
-const { protectPage } = require('../../middleware/auth.middleware')
-const express = require("express");
-const router = express.Router();
-const controller = require('../../controllers/client/profile.controller')
+import { Router } from "express";
+import { protectPage } from "../../middleware/auth.middleware.js";
+import { purchasedList } from "../../controllers/client/profile.controller.js";
 
-router.get('/purchased-list', protectPage, controller.purchasedList)
+const router = Router();
+router.get("/purchased-list", protectPage, purchasedList);
 
-module.exports = router;
+export default router;
